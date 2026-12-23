@@ -195,7 +195,7 @@ input[type=color]{display:block;margin-top:6px;width:64px;height:40px;border:1px
 <script>
 'use strict';
 /* ▼ Apps Script 웹 앱 URL(…/exec)을 따옴표 안에 붙여넣으면 모든 구성원이 별도 설정 없이 QR로 접속해요 */
-const API_URL = 'https://script.google.com/macros/s/AKfycby47HGwu1w7G2aPqQ3J66KO-J6GiexC2U1XN6UOIhdZ55C0TZlK1MBhbMXR0KUEfdG2GA/exec';
+const API_URL = '';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const $ = (s, r = document) => r.querySelector(s);
@@ -210,7 +210,7 @@ const nt = s => { s = String(s || ''); if (/^\d{2}:\d{2}$/.test(s)) return s; co
 const na = s => { s = String(s || ''); if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) return s; const d = new Date(s); if (isNaN(d)) return s; const k = new Date(d.getTime() + 9 * 36e5); return `${nd(s)} ${p2(k.getUTCHours())}:${p2(k.getUTCMinutes())}:${p2(k.getUTCSeconds())}`; };
 const kd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nd(s)); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일(${'일월화수목금토'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]})` : String(s || ''); };
 const kt = s => { const m = /^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(na(s)); return m ? `${+m[1]}월 ${+m[2]}일 ${m[3]}` : ''; };
-const normT = t => ({ ...t, date: nd(t.date), from: nt(t.from), to: nt(t.to) });
+const normT = t => ({ ...t, date: nd(t.date), until: nd(t.until), from: nt(t.from), to: nt(t.to), start: nt(t.start), end: nt(t.end) });
 function tick() {
   const k = kst(), cd = $('.clock .cd'), ct = $('.clock .ct'); if (!cd) return;
   let hr = k.getUTCHours(); const ap = hr < 12 ? '오전' : '오후'; hr = hr % 12 || 12;
@@ -298,7 +298,7 @@ function renderPick() {
     if (localStorage.getItem('esign_done_' + t.id) && !t.mine) localStorage.removeItem('esign_done_' + t.id); // 관리자가 서명을 삭제했으면 다시 서명 가능
     const dn = S.cfg.deviceLimit && localStorage.getItem('esign_done_' + t.id);
     const can = t.state === 'open' && !dn;
-    const time = t.from || t.to ? ` · ${t.from || ''}~${t.to || ''}` : '';
+    const time = (t.start || t.end) ? ` · ${t.start}~${t.end}` : (t.from || t.to ? ` · ${t.from || ''}~${t.to || ''}` : '');
     return `<button class="row" ${can ? '' : 'disabled'} data-act="pickT" data-id="${esc(t.id)}"><span><b>${esc(t.name)}</b><small>${esc(kd(t.date))}${esc(time)}</small></span><em class="${can ? 'go' : dn ? 'done' : ''}">${esc(can ? '서명하기' : dn ? '서명 완료' : noteOf(t))}</em></button>`;
   }).join('');
   view(shell(`<h2>어떤 연수에 서명하시겠어요?</h2>${rows ? `<div class="ledger">${rows}</div>` : '<p class="empty">지금 서명할 수 있는 연수가 없어요.<br>연수 날짜와 시간을 확인해 주세요.</p>'}`));
@@ -410,7 +410,7 @@ async function loadA() {
 const refresh = async () => { if (await loadA()) renderAdmin(); };
 function renderAdmin() {
   const tabs = [['trn', '연수'], ['mem', '구성원'], ['sig', '서명 현황'], ['qr', '공유 QR'], ['cfg', '설정']];
-  $('#admin').innerHTML = `<div class="abar"><div class="wrap wide"><div class="arow"><b>관리자 <small>(화면 v25 · 서버 ${A.ver ? 'v' + A.ver : '구버전 — 새 버전 배포 필요'})</small></b><button class="lnk" data-act="adminClose">닫기</button></div><nav class="tabs">${tabs.map(([k, n]) => `<button class="${k === aTab ? 'on' : ''}" data-act="tab" data-k="${k}">${n}</button>`).join('')}</nav></div></div>
+  $('#admin').innerHTML = `<div class="abar"><div class="wrap wide"><div class="arow"><b>관리자 <small>(화면 v28 · 서버 ${A.ver ? 'v' + A.ver : '구버전 — 새 버전 배포 필요'})</small></b><button class="lnk" data-act="adminClose">닫기</button></div><nav class="tabs">${tabs.map(([k, n]) => `<button class="${k === aTab ? 'on' : ''}" data-act="tab" data-k="${k}">${n}</button>`).join('')}</nav></div></div>
   <div class="wrap wide apage">${A.defaultPin ? '<div class="warn">기본 비밀번호(1234)를 쓰고 있어요. 설정 탭에서 바로 바꿔 주세요.</div>' : ''}<div id="ap"></div></div>`;
   ({ trn: tabTrn, mem: tabMem, sig: tabSig, qr: tabQr, cfg: tabCfg })[aTab]();
 }
@@ -420,7 +420,7 @@ function tabTrn() {
   const n = t => A.signs.filter(s => s.trainingId === t.id).length;
   const list = [...A.trainings].sort((a, b) => b.date.localeCompare(a.date));
   $('#ap').innerHTML = `<div class="arow"><h2>연수</h2><button class="btn sm" data-act="editT" data-id="">+ 새 연수</button></div>
-  ${list.length ? `<div class="ledger">${list.map(t => `<button class="row" data-act="editT" data-id="${esc(t.id)}"><span><b>${esc(t.name)}</b><small>${esc(kd(t.date))}${t.from || t.to ? ` · ${esc(t.from)}~${esc(t.to)}` : ''} · ${tgtLabel(t)}</small></span><em>${n(t)}/${t.ids.length}명</em></button>`).join('')}</div>` : '<p class="empty">등록된 연수가 없어요.<br>새 연수를 추가해 주세요.</p>'}`;
+  ${list.length ? `<div class="ledger">${list.map(t => `<button class="row" data-act="editT" data-id="${esc(t.id)}"><span><b>${esc(t.name)}</b><small>${esc(kd(t.date))}${t.until && t.until > t.date ? ` ~ ${esc(kd(t.until).replace(/^\d{4}년 /, ''))}` : ''}${(t.start || t.end || t.from || t.to) ? ` · ${esc(t.start || t.end ? t.start + '~' + t.end : t.from + '~' + t.to)}` : ''} · ${tgtLabel(t)}</small></span><em>${n(t)}/${t.ids.length}명</em></button>`).join('')}</div>` : '<p class="empty">등록된 연수가 없어요.<br>새 연수를 추가해 주세요.</p>'}`;
 }
 function editT(el) {
   const t = A.trainings.find(x => x.id === el.dataset.id) || { id: '', name: '', date: ymd(new Date()), target: 'all', targetIds: [], from: '', to: '' };
@@ -429,7 +429,9 @@ function editT(el) {
   modal(`<h3>${t.id ? '연수 수정' : '새 연수 추가'}</h3>
   <label class="fld">연수명<input class="in" id="tn" value="${esc(t.name)}" maxlength="60"></label>
   <label class="fld">연수 날짜<input class="in" id="td" type="date" value="${esc(t.date)}"></label>
-  <div class="fld">서명 가능 시간 <small>(선택 · 비우면 하루 종일)</small><div class="two" style="margin-top:6px"><input class="in" id="tf" type="time" value="${esc(t.from)}" style="margin:0"><input class="in" id="tt" type="time" value="${esc(t.to)}" style="margin:0"></div></div>
+  <div class="fld">연수 시간 <small>(서명등록부 일시에 표시 · 서명 제한과는 별개)</small><div class="two" style="margin-top:6px"><input class="in" id="ts" type="time" value="${esc(t.start || t.from || '')}" style="margin:0"><input class="in" id="te" type="time" value="${esc(t.end || t.to || '')}" style="margin:0"></div></div>
+  <div class="fld">서명 가능 시간 <small>(선택 · 비우면 하루 종일 · 시작은 연수일에, 종료는 마지막 날에 적용)</small><div class="two" style="margin-top:6px"><input class="in" id="tf" type="time" value="${esc(t.from)}" style="margin:0"><input class="in" id="tt" type="time" value="${esc(t.to)}" style="margin:0"></div></div>
+  <label class="fld">서명 마감일 <small>(선택 · 비우면 연수 당일까지만 서명 · 이미 받은 서명은 그대로 유지돼요)</small><input class="in" id="tu" type="date" value="${esc(t.until || '')}"></label>
   <label class="fld">장소 <small>(선택 · 서명등록부 오른쪽 위에 표시)</small><input class="in" id="tp" value="${esc(t.place || '')}" maxlength="40" placeholder="예: 본관 2층 시청각실"></label>
   <div class="fld">연수 대상<div class="seg">${[['all', '전 교원'], ['dept', '표시과목 선택'], ['person', '개별 선택']].map(([v, l]) => `<label><input type="radio" name="tg" value="${v}" data-chg="tgChg" ${t.target === v ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
   <div id="tgDept" class="box" hidden>${depts.map(d => `<label class="chk"><input type="checkbox" class="dchk" value="${esc(d)}" ${t.target === 'dept' && t.targetIds.includes(d) ? 'checked' : ''}>${esc(d)}</label>`).join('') || none}</div>
@@ -442,10 +444,12 @@ function tgChg() { const v = $('input[name=tg]:checked').value; $('#tgDept').hid
 async function saveT(el) {
   const target = $('input[name=tg]:checked').value;
   const targetIds = target === 'dept' ? $$('.dchk:checked').map(x => x.value) : target === 'person' ? $$('.pchk:checked').map(x => x.value) : [];
-  const t = { id: el.dataset.id, name: $('#tn').value.trim(), date: $('#td').value, from: $('#tf').value, to: $('#tt').value, place: $('#tp').value.trim(), target, targetIds };
+  const t = { id: el.dataset.id, name: $('#tn').value.trim(), date: $('#td').value, from: $('#tf').value, to: $('#tt').value, place: $('#tp').value.trim(), until: $('#tu').value, start: $('#ts').value, end: $('#te').value, target, targetIds };
   if (!t.name || !t.date) return toast('연수명과 날짜를 입력해 주세요.');
   if (target !== 'all' && !targetIds.length) return toast('대상을 한 명 이상 선택해 주세요.');
   if (t.from && t.to && t.from >= t.to) return toast('종료 시간은 시작 시간보다 늦어야 해요.');
+  if (t.until && t.until < t.date) return toast('서명 마감일은 연수 날짜보다 빠를 수 없어요.');
+  if (t.start && t.end && t.start >= t.end) return toast('연수 종료 시간은 시작 시간보다 늦어야 해요.');
   const r = await api('saveTraining', { pin: S.pin, t });
   if (!r.ok) return toast(r.msg || '저장하지 못했어요.');
   closeModal(); toast('저장했어요.'); refresh();
@@ -579,7 +583,7 @@ function printPrev() {
   const pages = [];
   for (let i = 0; i < Math.max(ms.length, 1); i += R * cols) pages.push({ start: i, items: ms.slice(i, i + R * cols) });
   const head = '<th class="n">번호</th><th class="m">성명</th><th class="d">표시과목</th><th>서명</th>'.repeat(cols);
-  const when = `${kd(t.date)}${t.from || t.to ? ` ${t.from}~${t.to}` : ''}`;
+  const when = `${kd(t.date)}${(t.start || t.end) ? ` ${t.start}~${t.end}` : (t.from || t.to ? ` ${t.from}~${t.to}` : '')}`;
   const stat = rate ? `대상 ${ms.length}명 · 서명 ${done}명${rc ? ` · 사유 ${rc}명` : ''} (서명률 ${ms.length - rc > 0 ? Math.round(done / (ms.length - rc) * 100) : 0}%)` : '';
   const html = pages.map((pg, pi) => {
     let body = '';
@@ -732,7 +736,7 @@ const ACT = {
 };
 document.addEventListener('click', e => { // 휴대폰은 설치된 메일 앱(지메일)으로, 컴퓨터는 지메일 작성 창으로 열어요
   const m = e.target.closest('a.mail');
-  if (m && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) { e.preventDefault(); location.href = 'mailto:replay615@gmail.com?subject=' + encodeURIComponent('[연수 전자서명] 문의'); }
+  if (m && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) { e.preventDefault(); location.href = 'mailto:replay615@gmail.com'; }
 });
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](el, e); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && ACT[el.dataset.chg]) ACT[el.dataset.chg](el, e); });
@@ -757,7 +761,7 @@ async function demo(a, q) {
   const d = dget(), now = new Date(), today = ymd(now), tm = hm(now);
   const ok = o => ({ ok: true, ...o }), no = (err, msg) => ({ ok: false, err, msg });
   const ids = t => d.members.filter(m => t.target === 'all' || (t.target === 'dept' && t.targetIds.includes(m.dept)) || (t.target === 'person' && t.targetIds.includes(m.id))).map(m => m.id);
-  const st = t => t.date < today ? ['past', '종료된 연수예요'] : t.date > today ? ['early', kd(t.date) + '에 서명할 수 있어요'] : t.from && tm < t.from ? ['early', t.from + '부터 서명할 수 있어요'] : t.to && tm > t.to ? ['late', '서명 시간이 끝났어요'] : ['open', ''];
+  const st = t => { const last = t.until && t.until >= t.date ? t.until : t.date; return today < t.date ? ['early', kd(t.date) + '에 서명할 수 있어요'] : today > last ? ['past', '종료된 연수예요'] : today === t.date && t.from && tm < t.from ? ['early', t.from + '부터 서명할 수 있어요'] : today === last && t.to && tm > t.to ? ['late', '서명 시간이 끝났어요'] : ['open', '']; };
   const day = n => ymd(new Date(now.getTime() + n * 864e5)), uid = () => Math.random().toString(36).slice(2, 10);
   const rk = m => m.dept === '교장' ? 0 : m.dept === '교감' ? 1 : 2;
   const norm = s => String(s || '').normalize('NFC').replace(/\s+/g, '');
@@ -765,7 +769,7 @@ async function demo(a, q) {
     const c = d.cfg, mine = q.mine || {};
     return ok({
       tokenOk: true, cfg: { org: c.org, sub: c.sub, notice: c.notice, caution: c.caution, color: c.color, deviceLimit: c.deviceLimit },
-      trainings: d.trainings.filter(t => t.date >= day(-3) && t.date <= day(30)).map(t => { const s = st(t); return { id: t.id, name: t.name, date: t.date, from: t.from, to: t.to, state: s[0], msg: s[1], depts: [...new Set(d.members.filter(m => ids(t).includes(m.id)).map(m => m.dept))], mine: !!(mine[t.id] && d.signs.some(x => x.id === mine[t.id])) }; })
+      trainings: d.trainings.filter(t => (t.until && t.until >= t.date ? t.until : t.date) >= day(-3) && t.date <= day(30)).map(t => { const s = st(t); return { id: t.id, name: t.name, date: t.date, from: t.from, to: t.to, start: t.start, end: t.end, state: s[0], msg: s[1], depts: [...new Set(d.members.filter(m => ids(t).includes(m.id)).map(m => m.dept))], mine: !!(mine[t.id] && d.signs.some(x => x.id === mine[t.id])) }; })
         .sort((x, y) => (x.state === 'open' ? 0 : 1) - (y.state === 'open' ? 0 : 1) || x.date.localeCompare(y.date))
     });
   }
@@ -783,7 +787,7 @@ async function demo(a, q) {
   if (q.pin !== d.pin) return no('pin', '비밀번호가 맞지 않아요.');
   switch (a) {
     case 'login': return ok();
-    case 'load': return ok({ ver: 9, cfg: d.cfg, defaultPin: d.pin === '1234', tokens: { fixed: 'demo', daily: 'demo' }, members: d.members, trainings: d.trainings.map(t => ({ ...t, ids: ids(t) })), signs: d.signs.map(({ img, ...s }) => s) });
+    case 'load': return ok({ ver: 11, cfg: d.cfg, defaultPin: d.pin === '1234', tokens: { fixed: 'demo', daily: 'demo' }, members: d.members, trainings: d.trainings.map(t => ({ ...t, ids: ids(t) })), signs: d.signs.map(({ img, ...s }) => s) });
     case 'getSigns': return ok({ signs: d.signs.filter(s => s.trainingId === q.trainingId), reasons: (d.reasons || []).filter(x => x.trainingId === q.trainingId) });
     case 'setReasons': { d.reasons = d.reasons || []; const t = d.trainings.find(x => x.id === q.trainingId); (q.items || []).forEach(it => { const rs = String(it.reason || '').trim().slice(0, 8), i = d.reasons.findIndex(x => x.trainingId === q.trainingId && x.memberId === it.memberId); if (!ids(t).includes(it.memberId) || d.signs.some(s => s.trainingId === q.trainingId && s.memberId === it.memberId)) return; if (i >= 0 && !rs) d.reasons.splice(i, 1); else if (i >= 0) d.reasons[i].reason = rs; else if (rs) d.reasons.push({ id: uid(), trainingId: q.trainingId, memberId: it.memberId, reason: rs }); }); break; }
     case 'saveTraining': { const t = { ...q.t }, i = d.trainings.findIndex(x => x.id === t.id); if (i >= 0) d.trainings[i] = t; else { t.id = uid(); d.trainings.push(t); } break; }
